@@ -87,6 +87,10 @@ def initial():
 
     for nobody in (None, "invalid", str(uuid4())):
         check_error("UNRECOGNIZED_USER", 401, "GET", "/friends", nobody)
+        check_error("UNRECOGNIZED_USER", 401, "POST", "/friend-requests", nobody, [])
+        check_error("UNRECOGNIZED_USER", 401, "PUT", f"/friend-requests/{uuid4()}/decision", nobody, [])
+    check_error("INVALID_JSON", 400, "POST", "/friend-requests", u1, [])
+    check_error("INVALID_JSON", 400, "PUT", f"/friend-requests/{uuid4()}/decision", u1, [])
 
     assert listing(u1, "/referrals/code") == listing(u1, "/referrals/code") == {"code": c1}
     print("01 PASS: постоянный код возвращается повторно")

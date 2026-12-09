@@ -45,5 +45,6 @@ python3 tests/check_api.py --check-state /tmp/friends-check-state.json
 
 - [Архитектура и модель данных](docs/design.md)
 - [Описание REST API](docs/api.md)
+- [Сценарий защиты в браузере](docs/defense.md)
 - [Запросы и ответы для проверки API](docs/http-demo.md)
 - [Сценарии и результаты тестирования](docs/testing.md)

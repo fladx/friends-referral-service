@@ -13,8 +13,7 @@ final class Referrals {
 
     record Registration(UUID id, String login, String referralCode, UUID inviterId) {}
     record Code(String code) {}
-    record User(UUID id, String login) {}
-    record Invitees(List<User> invitees, int total) {}
+    record Invitees(List<Accounts.Summary> invitees, int total) {}
 
     Registration register(Connection connection, String login, String incomingCode) throws SQLException {
         if (loginTaken(connection, login)) throw loginConflict();
@@ -43,12 +42,6 @@ final class Referrals {
         throw new IllegalStateException("Could not allocate a unique referral code");
     }
 
-    void requireUser(Connection connection, UUID id) throws SQLException {
-        if (first(connection, "SELECT id FROM app_user WHERE id = ?", row -> row.getObject("id", UUID.class), id).isEmpty()) {
-            throw ApiFailure.unauthenticated();
-        }
-    }
-
     Code code(Connection connection, UUID id) throws SQLException {
         return new Code(first(connection, "SELECT referral_code FROM app_user WHERE id = ?",
                 row -> row.getString(1), id).orElseThrow(ApiFailure::unauthenticated));
@@ -58,14 +51,8 @@ final class Referrals {
         var users = select(connection, """
                 SELECT u.id, u.login FROM referral r JOIN app_user u ON u.id = r.invitee_id
                 WHERE r.inviter_id = ? ORDER BY r.created_at, u.id
-                """, row -> new User(row.getObject("id", UUID.class), row.getString("login")), inviter);
+                """, Accounts::summary, inviter);
         return new Invitees(users, users.size());
-    }
-
-    User findUser(Connection connection, String login) throws SQLException {
-        return first(connection, "SELECT id, login FROM app_user WHERE login = ?",
-                row -> new User(row.getObject("id", UUID.class), row.getString("login")), login)
-                .orElseThrow(() -> ApiFailure.missing("USER_NOT_FOUND", "Пользователь не найден."));
     }
 
     private static boolean loginTaken(Connection connection, String login) throws SQLException {

@@ -10,6 +10,17 @@ import java.util.UUID;
 final class Friendships {
     record Request(UUID id, UUID senderId, UUID recipientId, String status) {}
     record IncomingRequest(UUID id, UUID senderId, UUID recipientId, String status, String senderLogin) {}
+
+    enum Decision {
+        ACCEPT("accepted"), REJECT("rejected");
+
+        private final String status;
+
+        Decision(String status) {
+            this.status = status;
+        }
+    }
+
     private static final String REQUEST = "SELECT id, sender_id, recipient_id, status FROM friend_request ";
 
     Request send(Connection connection, UUID sender, UUID recipient) throws SQLException {
@@ -51,26 +62,27 @@ final class Friendships {
                 row.getString("status"), row.getString("sender_login")), owner);
     }
 
-    Request decide(Connection connection, UUID owner, UUID requestId, String decision) throws SQLException {
+    Request decide(Connection connection, UUID owner, UUID requestId, Decision decision) throws SQLException {
         var before = find(connection, requestId);
         if (!owner.equals(before.recipientId)) throw ApiFailure.forbidden();
         lockPair(connection, before.senderId, before.recipientId);
         var current = find(connection, requestId);
-        if (current.status.equals(decision)) return current;
+        if (current.status.equals(decision.status)) return current;
         if (!current.status.equals("pending")) {
             throw ApiFailure.conflict("REQUEST_ALREADY_RESOLVED", "По заявке уже принято другое решение.");
         }
-        update(connection, "UPDATE friend_request SET status = ?, decided_at = now() WHERE id = ?", decision, requestId);
-        if (decision.equals("accepted")) {
+        update(connection, "UPDATE friend_request SET status = ?, decided_at = now() WHERE id = ?",
+                decision.status, requestId);
+        if (decision == Decision.ACCEPT) {
             update(connection, """
                     INSERT INTO friendship(user_low, user_high)
                     VALUES (least(?::uuid, ?::uuid), greatest(?::uuid, ?::uuid))
                     """, current.senderId, owner, current.senderId, owner);
         }
-        return new Request(requestId, current.senderId, owner, decision);
+        return new Request(requestId, current.senderId, owner, decision.status);
     }
 
-    List<Referrals.User> list(Connection connection, UUID owner) throws SQLException {
+    List<Accounts.Summary> list(Connection connection, UUID owner) throws SQLException {
         return select(connection, """
                 SELECT u.id, u.login FROM (
                     SELECT user_high AS friend_id FROM friendship WHERE user_low = ?
@@ -78,7 +90,7 @@ final class Friendships {
                     SELECT user_low AS friend_id FROM friendship WHERE user_high = ?
                 ) f JOIN app_user u ON u.id = f.friend_id
                 ORDER BY u.login, u.id
-                """, row -> new Referrals.User(row.getObject("id", UUID.class), row.getString("login")), owner, owner);
+                """, Accounts::summary, owner, owner);
     }
 
     void remove(Connection connection, UUID owner, UUID other) throws SQLException {
