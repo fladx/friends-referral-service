@@ -16,6 +16,15 @@ jobs:
       - run: docker compose up --build -d
       - name: Обязательные сценарии и одновременные запросы
         run: python3 tests/check_api.py --save-state "$RUNNER_TEMP/friends-check-state.json"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Сквозная проверка браузерного демо
+        working-directory: tests/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
       - name: Пересоздание контейнеров и проверка данных
         run: |
           docker compose down

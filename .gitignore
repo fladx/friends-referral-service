@@ -3,6 +3,7 @@
 !.env.example
 **/target/
 **/__pycache__/
+**/node_modules/
 .idea/
 *.iml
 .DS_Store

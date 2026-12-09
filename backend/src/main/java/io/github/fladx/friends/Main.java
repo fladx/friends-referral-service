@@ -50,6 +50,7 @@ public final class Main {
 
     private void serve(HttpExchange exchange) throws IOException {
         try (exchange) {
+            if (DemoUi.serve(exchange)) return;
             Response response;
             try {
                 response = route(exchange);
@@ -84,7 +85,8 @@ public final class Main {
                 requireMethod(exchange, method, "POST");
                 var json = body(exchange);
                 var login = field(json, "login", true).strip();
-                if (login.isEmpty() || login.length() > 80 || login.chars().anyMatch(Character::isISOControl)) {
+                if (login.isEmpty() || login.codePointCount(0, login.length()) > 80
+                        || login.codePoints().anyMatch(Character::isISOControl)) {
                     throw ApiFailure.bad("INVALID_LOGIN", "Логин должен содержать от 1 до 80 символов без управляющих знаков.");
                 }
                 var code = field(json, "referralCode", false);

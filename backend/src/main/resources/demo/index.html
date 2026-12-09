@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f2">
+  <title>Свой круг · Друзья и приглашения</title>
+  <link rel="stylesheet" href="/demo/styles.css">
+  <script defer src="/demo/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#scenario">К сценарию</a>
+  <header class="top wrap">
+    <div class="brand"><svg viewBox="0 0 42 32" aria-hidden="true"><circle cx="15" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="27" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="6"/></svg>Свой круг</div>
+    <span class="health" id="api-status" data-state="waiting">Проверяем связь</span>
+  </header>
+  <main class="wrap">
+    <div class="intro"><div><p class="eyebrow">Команда №18 <span>/</span> Смешарики</p><h1>Друзья и приглашения</h1><p class="lede">Алиса приглашает Бориса. Друзьями они станут, только если оба этого захотят.</p></div><button id="new-demo" class="quiet reset" type="button" title="Начать с новыми профилями; предыдущие записи сохранятся">Новая пара</button></div>
+    <noscript>Для показа сценария включи JavaScript в браузере.</noscript>
+    <div class="layout">
+      <section class="scenario panel" id="scenario" aria-labelledby="scene-title">
+        <p class="eyebrow"><span class="signal"></span> Живой сценарий</p>
+        <div class="scene-number" id="stage-number">01 / 05</div>
+        <div class="progress" id="progress" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <h2 id="scene-title" tabindex="-1">Знакомьтесь, Алиса</h2>
+        <p id="scene-copy" class="copy">Создай первый профиль без приглашения. Сервис выдаст Алисе персональный код.</p>
+        <div class="actions">
+          <button type="button" id="register-host" class="primary" disabled>Зарегистрировать Алису</button>
+          <button type="button" id="register-guest" class="primary" hidden>Пригласить Бориса</button>
+          <button type="button" id="send-request" class="primary" hidden>Отправить заявку</button>
+          <button type="button" id="accept-request" class="primary" hidden>Принять</button>
+          <button type="button" id="reject-request" class="secondary" hidden>Отклонить</button>
+          <button type="button" id="remove-friend" class="primary" hidden>Удалить из друзей</button>
+        </div>
+        <div id="action-status" role="status" aria-live="polite" aria-atomic="true">Ожидаем подключения к сервису.</div>
+      </section>
+      <section class="connections panel" aria-labelledby="profiles-title">
+        <div class="section-head"><div><p class="eyebrow">Состояние из базы</p><h2 id="profiles-title">Участники</h2></div><button class="quiet" type="button" id="refresh">Обновить</button></div>
+        <article class="person" aria-labelledby="host-title">
+          <div class="profile"><span class="avatar host" aria-hidden="true">А</span><div><h3 id="host-title">Алиса</h3><span class="sub" id="host-login">Профиль не создан</span></div></div>
+          <div class="row"><span>Код приглашения</span><code id="referral-code">—</code></div>
+          <div class="row"><span>Приглашённые <strong id="invitee-count">—</strong></span><b id="invitee-list">—</b></div>
+          <div class="row"><span>Друзья <strong id="host-friend-count">—</strong></span><b id="host-friends">—</b></div>
+        </article>
+        <article class="person guest-person" aria-labelledby="guest-title">
+          <div class="profile"><span class="avatar guest" aria-hidden="true">Б</span><div><h3 id="guest-title">Борис</h3><span class="sub" id="guest-login">Профиль не создан</span></div></div>
+          <div class="row"><span>Друзья <strong id="guest-friend-count">—</strong></span><b id="guest-friends">—</b></div>
+        </article>
+      </section>
+    </div>
+    <details class="tech" id="details"><summary>Как устроена демонстрация</summary><p>Оба профиля учебные. Экран обращается к тому же Java REST API, что и тесты. Вместо входа сервис принимает тестовый заголовок <code>X-User-Id</code>. «Новая пара» начинает отдельный сценарий, не удаляя данные из PostgreSQL.</p></details>
+  </main>
+  <footer class="wrap"><span>Свой круг</span><span>Java + PostgreSQL · локальная демонстрация</span></footer>
+</body>
+</html>

@@ -148,6 +148,11 @@ def initial():
     check_error("LOGIN_IN_USE", 409, "POST", "/users", body={"login": name(8), "referralCode": fresh["referralCode"]})
     print("10 PASS: регистрация без кода и конфликт повторного логина")
 
+    unicode_login = prefix + "я🌱" * ((80 - len(prefix)) // 2)
+    assert len(unicode_login) == 80
+    assert register(unicode_login)["login"] == unicode_login
+    check_error("INVALID_LOGIN", 400, "POST", "/users", body={"login": unicode_login + "🌱"})
+
     assert listing(u1, "/referrals/invitees") == {"invitees": [{"id": u6, "login": name(6)}], "total": 1}
     assert listing(u2, "/referrals/invitees") == {"invitees": [], "total": 0}
     print("11 PASS: свой список приглашённых содержит логины и число записей")
@@ -204,9 +209,14 @@ def after_restart():
         "invitees": [{"id": state["u6"], "login": state["login6"]}], "total": 1,
     }
     assert listing(state["u5"], "/friend-requests/incoming") == [state["pending"]]
+    assert listing(state["u3"], "/friend-requests/incoming") == []
+    assert [friend["id"] for friend in listing(state["u3"])] == [state["u2"]]
+    assert state["u3"] in {friend["id"] for friend in listing(state["u2"])}
+    for key, opposite in (("closed", "accept"), ("accepted", "reject")):
+        path = f"/friend-requests/{state[key]['id']}/decision"
+        check_error("REQUEST_ALREADY_RESOLVED", 409, "PUT", path, state["u3"], {"decision": opposite})
     assert resolve(state["u3"], state["closed"]["id"], "reject")["status"] == "rejected"
     assert resolve(state["u3"], state["accepted"]["id"], "accept")["status"] == "accepted"
-    assert [friend["id"] for friend in listing(state["u3"])] == [state["u2"]]
     print("13 PASS: после перезапуска сохранились пользователи, коды, открытая и закрытые заявки, рефералка и дружба")
 
 
