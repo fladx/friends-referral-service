@@ -1,129 +1,96 @@
 package io.github.fladx.friends;
 
-import static io.github.fladx.friends.Models.*;
-
+import static io.github.fladx.friends.Database.*;
+import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-@Service
-class Friendships {
-    private static final String REQUEST_VIEW = """
-            SELECT r.id, r.sender_id, u.display_name AS sender_name, r.recipient_id, r.status, r.created_at, r.decided_at
-            FROM friend_request r JOIN app_user u ON u.id = r.sender_id
-            """;
+final class Friendships {
+    record Request(UUID id, UUID senderId, UUID recipientId, String status) {}
+    private static final String REQUEST = "SELECT id, sender_id, recipient_id, status FROM friend_request ";
 
-    private final JdbcTemplate db;
-    Friendships(JdbcTemplate db) { this.db = db; }
-
-    record Sent(FriendRequest request, boolean created) {}
-
-    @Transactional
-    public Sent send(UUID sender, UUID recipient) {
-        if (sender.equals(recipient)) {
-            throw new ApiError(HttpStatus.BAD_REQUEST, "SELF_REQUEST", "Нельзя отправить заявку самому себе.");
+    Request send(Connection connection, UUID sender, UUID recipient) throws SQLException {
+        if (sender.equals(recipient)) throw ApiFailure.bad("SELF_REQUEST", "Нельзя отправить заявку самому себе.");
+        if (!lockPair(connection, sender, recipient)) {
+            throw ApiFailure.missing("USER_NOT_FOUND", "Получатель не найден.");
         }
-        lockPair(sender, recipient);
-        if (Boolean.TRUE.equals(db.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM friendship WHERE user_low = least(?::uuid, ?::uuid)
-                    AND user_high = greatest(?::uuid, ?::uuid))
-                """, Boolean.class, sender, recipient, sender, recipient))) {
-            throw conflict("ALREADY_FRIENDS", "Вы уже друзья.");
+        if (first(connection, """
+                SELECT 1 FROM friendship WHERE user_low = least(?::uuid, ?::uuid)
+                    AND user_high = greatest(?::uuid, ?::uuid)
+                """, row -> row.getInt(1), sender, recipient, sender, recipient).isPresent()) {
+            throw ApiFailure.conflict("ALREADY_FRIENDS", "Вы уже друзья.");
         }
-        var pending = db.query(REQUEST_VIEW + """
-                WHERE r.pair_low = least(?::uuid, ?::uuid) AND r.pair_high = greatest(?::uuid, ?::uuid)
-                  AND r.status = 'PENDING'
-                """, this::mapRequest, sender, recipient, sender, recipient).stream().findFirst();
+        var pending = first(connection, REQUEST + """
+                WHERE pair_low = least(?::uuid, ?::uuid) AND pair_high = greatest(?::uuid, ?::uuid)
+                    AND status = 'pending'
+                """, Friendships::request, sender, recipient, sender, recipient);
         if (pending.isPresent()) {
-            if (pending.get().senderId().equals(sender)) return new Sent(pending.get(), false);
-            throw conflict("INCOMING_REQUEST_EXISTS", "От этого пользователя уже есть входящая заявка.");
+            if (pending.get().senderId.equals(sender)) return pending.get();
+            throw ApiFailure.conflict("RECIPROCAL_REQUEST", "Уже есть встречная заявка.");
         }
-        UUID id = UUID.randomUUID();
-        db.update("INSERT INTO friend_request(id, sender_id, recipient_id) VALUES (?, ?, ?)", id, sender, recipient);
-        return new Sent(find(id).orElseThrow(), true);
+        var id = UUID.randomUUID();
+        update(connection, "INSERT INTO friend_request(id, sender_id, recipient_id) VALUES (?, ?, ?)", id, sender, recipient);
+        return new Request(id, sender, recipient, "pending");
     }
 
-    List<FriendRequest> incoming(UUID recipient) {
-        return db.query(REQUEST_VIEW + """
-                WHERE r.recipient_id = ? AND r.status = 'PENDING' ORDER BY r.created_at DESC, r.id
-                """, this::mapRequest, recipient);
+    List<Request> incoming(Connection connection, UUID owner) throws SQLException {
+        return select(connection, REQUEST + "WHERE recipient_id = ? AND status = 'pending' ORDER BY created_at, id",
+                Friendships::request, owner);
     }
 
-    @Transactional
-    public FriendRequest resolve(UUID recipient, UUID requestId, Decision decision) {
-        var before = find(requestId).filter(r -> r.recipientId().equals(recipient)).orElseThrow(this::requestMissing);
-        lockPair(before.senderId(), before.recipientId());
-        var request = find(requestId).orElseThrow(this::requestMissing);
-        var target = decision == Decision.ACCEPT ? Status.ACCEPTED : Status.REJECTED;
-        if (request.status() == target) return request;
-        if (request.status() != Status.PENDING) {
-            throw conflict("REQUEST_ALREADY_RESOLVED", "По этой заявке уже принято другое решение.");
+    Request decide(Connection connection, UUID owner, UUID requestId, String decision) throws SQLException {
+        var before = find(connection, requestId);
+        if (!owner.equals(before.recipientId)) throw ApiFailure.forbidden();
+        lockPair(connection, before.senderId, before.recipientId);
+        var current = find(connection, requestId);
+        if (current.status.equals(decision)) return current;
+        if (!current.status.equals("pending")) {
+            throw ApiFailure.conflict("REQUEST_ALREADY_RESOLVED", "По заявке уже принято другое решение.");
         }
-        db.update("UPDATE friend_request SET status = ?, decided_at = now() WHERE id = ?", target.name(), requestId);
-        if (target == Status.ACCEPTED) {
-            db.update("""
+        update(connection, "UPDATE friend_request SET status = ?, decided_at = now() WHERE id = ?", decision, requestId);
+        if (decision.equals("accepted")) {
+            update(connection, """
                     INSERT INTO friendship(user_low, user_high)
                     VALUES (least(?::uuid, ?::uuid), greatest(?::uuid, ?::uuid))
-                    """, request.senderId(), recipient, request.senderId(), recipient);
+                    """, current.senderId, owner, current.senderId, owner);
         }
-        return find(requestId).orElseThrow();
+        return new Request(requestId, current.senderId, owner, decision);
     }
 
-    List<Profile> list(UUID user) {
-        return db.query("""
-                SELECT u.id, u.display_name FROM (
+    List<Referrals.User> list(Connection connection, UUID owner) throws SQLException {
+        return select(connection, """
+                SELECT u.id, u.login FROM (
                     SELECT user_high AS friend_id FROM friendship WHERE user_low = ?
                     UNION ALL
                     SELECT user_low AS friend_id FROM friendship WHERE user_high = ?
                 ) f JOIN app_user u ON u.id = f.friend_id
-                ORDER BY u.display_name, u.id
-                """, (rs, row) -> new Profile(rs.getObject("id", UUID.class), rs.getString("display_name")), user, user);
+                ORDER BY u.login, u.id
+                """, row -> new Referrals.User(row.getObject("id", UUID.class), row.getString("login")), owner, owner);
     }
 
-    @Transactional
-    public void remove(UUID user, UUID friend) {
-        if (user.equals(friend)) return;
-        // A missing relationship is already deleted. Lock existing users in the same order as send/resolve.
-        if (!tryLockPair(user, friend)) return;
-        db.update("""
+    void remove(Connection connection, UUID owner, UUID other) throws SQLException {
+        if (owner.equals(other) || !lockPair(connection, owner, other)) return;
+        update(connection, """
                 DELETE FROM friendship WHERE user_low = least(?::uuid, ?::uuid)
                     AND user_high = greatest(?::uuid, ?::uuid)
-                """, user, friend, user, friend);
+                """, owner, other, owner, other);
     }
 
-    private Optional<FriendRequest> find(UUID id) {
-        return db.query(REQUEST_VIEW + "WHERE r.id = ?", this::mapRequest, id).stream().findFirst();
+    private static Request find(Connection connection, UUID id) throws SQLException {
+        return first(connection, REQUEST + "WHERE id = ?", Friendships::request, id)
+                .orElseThrow(() -> ApiFailure.missing("REQUEST_NOT_FOUND", "Заявка не найдена."));
     }
 
-    private FriendRequest mapRequest(ResultSet rs, int row) throws SQLException {
-        return new FriendRequest(rs.getObject("id", UUID.class), rs.getObject("sender_id", UUID.class),
-                rs.getString("sender_name"), rs.getObject("recipient_id", UUID.class),
-                Status.valueOf(rs.getString("status")), rs.getObject("created_at", OffsetDateTime.class),
-                rs.getObject("decided_at", OffsetDateTime.class));
+    private static Request request(ResultSet row) throws SQLException {
+        return new Request(row.getObject("id", UUID.class), row.getObject("sender_id", UUID.class),
+                row.getObject("recipient_id", UUID.class), row.getString("status"));
     }
 
-    private boolean tryLockPair(UUID first, UUID second) {
-        // Canonical database ordering avoids inverted lock acquisition for simultaneous reciprocal requests.
-        return db.queryForList("SELECT id FROM app_user WHERE id IN (?, ?) ORDER BY id FOR UPDATE",
-                UUID.class, first, second).size() == 2;
-    }
-
-    private void lockPair(UUID first, UUID second) {
-        if (!tryLockPair(first, second)) throw new ApiError(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "Пользователь не найден.");
-    }
-
-    private ApiError requestMissing() {
-        return new ApiError(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "Заявка не найдена.");
-    }
-
-    private static ApiError conflict(String code, String message) {
-        return new ApiError(HttpStatus.CONFLICT, code, message);
+    private static boolean lockPair(Connection connection, UUID left, UUID right) throws SQLException {
+        // All mutations lock the same two rows in PostgreSQL UUID order, including reciprocal sends.
+        return select(connection, "SELECT id FROM app_user WHERE id IN (?, ?) ORDER BY id FOR UPDATE",
+                row -> row.getObject(1, UUID.class), left, right).size() == 2;
     }
 }
