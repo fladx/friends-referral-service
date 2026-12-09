@@ -1,0 +1,10 @@
+**
+!backend/
+!backend/Dockerfile
+!backend/pom.xml
+!backend/src/
+!backend/src/**
+!frontend/
+!frontend/index.html
+!frontend/styles.css
+!frontend/app.js

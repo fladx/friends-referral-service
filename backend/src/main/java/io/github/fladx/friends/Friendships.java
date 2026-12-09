@@ -9,6 +9,7 @@ import java.util.UUID;
 
 final class Friendships {
     record Request(UUID id, UUID senderId, UUID recipientId, String status) {}
+    record IncomingRequest(UUID id, UUID senderId, UUID recipientId, String status, String senderLogin) {}
     private static final String REQUEST = "SELECT id, sender_id, recipient_id, status FROM friend_request ";
 
     Request send(Connection connection, UUID sender, UUID recipient) throws SQLException {
@@ -38,6 +39,16 @@ final class Friendships {
     List<Request> incoming(Connection connection, UUID owner) throws SQLException {
         return select(connection, REQUEST + "WHERE recipient_id = ? AND status = 'pending' ORDER BY created_at, id",
                 Friendships::request, owner);
+    }
+
+    List<IncomingRequest> incomingWithSender(Connection connection, UUID owner) throws SQLException {
+        return select(connection, """
+                SELECT r.id, r.sender_id, r.recipient_id, r.status, u.login AS sender_login
+                FROM friend_request r JOIN app_user u ON u.id = r.sender_id
+                WHERE r.recipient_id = ? AND r.status = 'pending' ORDER BY r.created_at, r.id
+                """, row -> new IncomingRequest(row.getObject("id", UUID.class),
+                row.getObject("sender_id", UUID.class), row.getObject("recipient_id", UUID.class),
+                row.getString("status"), row.getString("sender_login")), owner);
     }
 
     Request decide(Connection connection, UUID owner, UUID requestId, String decision) throws SQLException {

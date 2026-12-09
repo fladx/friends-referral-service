@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
-const baseUrl = process.env.DEMO_URL || "http://127.0.0.1:8080/";
+const baseUrl = new URL("/demo/", process.env.DEMO_URL || "http://127.0.0.1:8080/").href;
 const controls = {
   register: "#register-host", invite: "#register-guest", request: "#send-request",
   accept: "#accept-request", reject: "#reject-request", remove: "#remove-friend", reset: "#new-demo",

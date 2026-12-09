@@ -2,6 +2,6 @@
   "name": "friends-referral-browser-check",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "test": "node check_demo.cjs" },
+  "scripts": { "test": "node check_demo.cjs && node check_site.cjs" },
   "devDependencies": { "playwright": "1.62.1" }
 }

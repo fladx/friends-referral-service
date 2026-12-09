@@ -8,6 +8,8 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
@@ -50,7 +52,7 @@ public final class Main {
 
     private void serve(HttpExchange exchange) throws IOException {
         try (exchange) {
-            if (DemoUi.serve(exchange)) return;
+            if (StaticUi.serve(exchange)) return;
             Response response;
             try {
                 response = route(exchange);
@@ -82,13 +84,15 @@ public final class Main {
                 return ok(Map.of("status", "UP"));
             }
             case "/api/users" -> {
-                requireMethod(exchange, method, "POST");
-                var json = body(exchange);
-                var login = field(json, "login", true).strip();
-                if (login.isEmpty() || login.codePointCount(0, login.length()) > 80
-                        || login.codePoints().anyMatch(Character::isISOControl)) {
-                    throw ApiFailure.bad("INVALID_LOGIN", "Логин должен содержать от 1 до 80 символов без управляющих знаков.");
+                requireMethod(exchange, method, "GET", "POST");
+                if (method.equals("GET")) {
+                    return database.transaction(c -> {
+                        actor(c, exchange);
+                        return ok(referrals.findUser(c, validLogin(queryParam(exchange, "login"))));
+                    });
                 }
+                var json = body(exchange);
+                var login = validLogin(field(json, "login", true));
                 var code = field(json, "referralCode", false);
                 return database.transaction(c -> ok(referrals.register(c, login, code)));
             }
@@ -110,7 +114,12 @@ public final class Main {
             }
             case "/api/friend-requests/incoming" -> {
                 requireMethod(exchange, method, "GET");
-                return database.transaction(c -> ok(friendships.incoming(c, actor(c, exchange))));
+                boolean includeSender = "sender".equals(queryParam(exchange, "include"));
+                return database.transaction(c -> {
+                    var owner = actor(c, exchange);
+                    return includeSender ? ok(friendships.incomingWithSender(c, owner))
+                            : ok(friendships.incoming(c, owner));
+                });
             }
             case "/api/friends" -> {
                 requireMethod(exchange, method, "GET");
@@ -194,9 +203,34 @@ public final class Main {
         return UUID.fromString(text);
     }
 
-    private static void requireMethod(HttpExchange exchange, String actual, String expected) {
-        if (!actual.equals(expected)) {
-            exchange.getResponseHeaders().set("Allow", expected);
+    private static String validLogin(String input) {
+        String login = input == null ? "" : input.strip();
+        if (login.isEmpty() || login.codePointCount(0, login.length()) > 80
+                || login.codePoints().anyMatch(Character::isISOControl)) {
+            throw ApiFailure.bad("INVALID_LOGIN", "Логин должен содержать от 1 до 80 символов без управляющих знаков.");
+        }
+        return login;
+    }
+
+    private static String queryParam(HttpExchange exchange, String key) {
+        String query = exchange.getRequestURI().getRawQuery();
+        if (query == null) return null;
+        try {
+            for (String part : query.split("&")) {
+                String[] pair = part.split("=", 2);
+                if (key.equals(URLDecoder.decode(pair[0], StandardCharsets.UTF_8))) {
+                    return pair.length == 2 ? URLDecoder.decode(pair[1], StandardCharsets.UTF_8) : "";
+                }
+            }
+        } catch (IllegalArgumentException error) {
+            throw ApiFailure.bad("INVALID_QUERY", "Некорректные параметры запроса.");
+        }
+        return null;
+    }
+
+    private static void requireMethod(HttpExchange exchange, String actual, String... expected) {
+        if (!List.of(expected).contains(actual)) {
+            exchange.getResponseHeaders().set("Allow", String.join(", ", expected));
             throw new ApiFailure(405, "METHOD_NOT_ALLOWED", "Метод не поддерживается.");
         }
     }

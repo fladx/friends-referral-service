@@ -8,6 +8,7 @@ import re
 import threading
 import time
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -152,6 +153,13 @@ def initial():
     assert len(unicode_login) == 80
     assert register(unicode_login)["login"] == unicode_login
     check_error("INVALID_LOGIN", 400, "POST", "/users", body={"login": unicode_login + "🌱"})
+
+    lookup_login = prefix + " + & = Виктор"
+    lookup_user = register(lookup_login)
+    lookup = "/users?login=" + quote(lookup_login)
+    assert call("GET", lookup, 200, u1)[1] == {"id": lookup_user["id"], "login": lookup_login}
+    check_error("UNRECOGNIZED_USER", 401, "GET", lookup)
+    check_error("USER_NOT_FOUND", 404, "GET", "/users?login=" + quote(prefix + "-missing"), u1)
 
     assert listing(u1, "/referrals/invitees") == {"invitees": [{"id": u6, "login": name(6)}], "total": 1}
     assert listing(u2, "/referrals/invitees") == {"invitees": [], "total": 0}

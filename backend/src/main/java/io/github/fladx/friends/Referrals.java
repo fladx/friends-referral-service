@@ -62,6 +62,12 @@ final class Referrals {
         return new Invitees(users, users.size());
     }
 
+    User findUser(Connection connection, String login) throws SQLException {
+        return first(connection, "SELECT id, login FROM app_user WHERE login = ?",
+                row -> new User(row.getObject("id", UUID.class), row.getString("login")), login)
+                .orElseThrow(() -> ApiFailure.missing("USER_NOT_FOUND", "Пользователь не найден."));
+    }
+
     private static boolean loginTaken(Connection connection, String login) throws SQLException {
         return first(connection, "SELECT 1 FROM app_user WHERE login = ?", row -> row.getInt(1), login).isPresent();
     }

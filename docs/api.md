@@ -5,11 +5,12 @@
 | Маршрут | Вход | Успех |
 |---|---|---|
 | GET /health | — | 200, статус базы |
+| GET /users?login=... | X-User-Id, точный логин с URL-кодированием | 200, id и login. Поиск для сайта, полного каталога нет |
 | POST /users | login, необязательный referralCode | 200, id, login, referralCode, inviterId (null без приглашения) |
 | GET /referrals/code | X-User-Id | 200, code |
 | GET /referrals/invitees | X-User-Id | 200, invitees: массив объектов id и login; total: число |
 | POST /friend-requests | X-User-Id, recipientId | 200, id, senderId, recipientId, status |
-| GET /friend-requests/incoming | X-User-Id | 200, массив ожидающих заявок |
+| GET /friend-requests/incoming | X-User-Id, необязательный `include=sender` | 200, массив ожидающих заявок; с `include=sender` добавляется `senderLogin` |
 | PUT /friend-requests/{id}/decision | X-User-Id получателя, decision: accept или reject | 200, заявка с итоговым статусом |
 | GET /friends | X-User-Id | 200, массив объектов id и login |
 | DELETE /friends/{id} | X-User-Id, id друга | 204, в том числе при повторе |

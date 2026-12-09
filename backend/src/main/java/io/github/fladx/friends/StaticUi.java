@@ -4,14 +4,18 @@ import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
 import java.util.Map;
 
-/** Serves the local presentation UI without changing the REST contract. */
-final class DemoUi {
+/** Serves the local site and the optional guided demo from the same origin as the API. */
+final class StaticUi {
     private static final Map<String, Asset> ASSETS = Map.of(
-            "/", new Asset("index.html", "text/html; charset=utf-8"),
-            "/demo/styles.css", new Asset("styles.css", "text/css; charset=utf-8"),
-            "/demo/app.js", new Asset("app.js", "text/javascript; charset=utf-8"));
+            "/", new Asset("/site/index.html", "text/html; charset=utf-8"),
+            "/assets/styles.css", new Asset("/site/styles.css", "text/css; charset=utf-8"),
+            "/assets/app.js", new Asset("/site/app.js", "text/javascript; charset=utf-8"),
+            "/demo", new Asset("/demo/index.html", "text/html; charset=utf-8"),
+            "/demo/", new Asset("/demo/index.html", "text/html; charset=utf-8"),
+            "/demo/styles.css", new Asset("/demo/styles.css", "text/css; charset=utf-8"),
+            "/demo/app.js", new Asset("/demo/app.js", "text/javascript; charset=utf-8"));
 
-    private DemoUi() {}
+    private StaticUi() {}
 
     static boolean serve(HttpExchange exchange) throws IOException {
         var asset = ASSETS.get(exchange.getRequestURI().getPath());
@@ -28,7 +32,7 @@ final class DemoUi {
             exchange.sendResponseHeaders(405, -1);
             return true;
         }
-        try (var source = DemoUi.class.getResourceAsStream("/demo/" + asset.file())) {
+        try (var source = StaticUi.class.getResourceAsStream(asset.file())) {
             if (source == null) {
                 exchange.sendResponseHeaders(404, -1);
                 return true;
