@@ -2,6 +2,8 @@ package io.github.fladx.friends;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -27,6 +29,7 @@ final class ApiError extends RuntimeException {
     }
 }
 
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
 class ApiErrors {
     @ExceptionHandler(ApiError.class)

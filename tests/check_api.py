@@ -70,7 +70,8 @@ def main():
         return call("POST", "/auth/register", expect, payload=payload)[1]
 
     def error(code, method, route, status, token=None, payload=None):
-        assert call(method, route, status, token, payload)[1]["code"] == code
+        body = call(method, route, status, token, payload)[1]
+        assert body.get("code") == code, f"{method} {route}: expected {code}, got {body!r}"
 
     alice_email = f"alice-{prefix}@example.test"
     boris_email = f"boris-{prefix}@example.test"
