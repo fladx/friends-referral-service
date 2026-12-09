@@ -16,7 +16,8 @@ jobs:
       - run: docker compose up --build -d
       - name: Check client and exercise REST API
         run: |
-          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8081/ | grep -q '<title>'
+          curl --retry 20 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8081/ -o "$RUNNER_TEMP/friends-index.html"
+          grep -q '<title>' "$RUNNER_TEMP/friends-index.html"
           curl -fsS http://127.0.0.1:8081/app.js | node --check
           python3 tests/check_api.py --save-state "$RUNNER_TEMP/friends-state.json"
       - name: Verify state survives container recreation

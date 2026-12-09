@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: friends
       POSTGRES_PASSWORD: ${DB_PASSWORD:-friends-local-only}
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "friends", "-d", "friends"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "friends", "-d", "friends"]
       interval: 2s
       timeout: 3s
       retries: 20
