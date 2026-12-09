@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Свой круг · Друзья и приглашения</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="mast"><div class="shell mast-inner">
+    <strong class="brand"><span aria-hidden="true">◎</span> Свой круг</strong>
+    <div><span id="identity"></span> <button id="logout" type="button" class="quiet" hidden>Выйти</button></div>
+  </div></header>
+  <main class="shell">
+    <section class="intro">
+      <p class="eyebrow">ДРУЗЬЯ И ПРИГЛАШЕНИЯ</p>
+      <h1>Зови своих.</h1>
+      <p>Поделись ссылкой, приглашай новых людей и собирай свой круг друзей.</p>
+    </section>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <section class="grid" id="auth" aria-label="Регистрация и вход">
+      <article class="card">
+        <h2>Создать аккаунт</h2>
+        <form id="register">
+          <label>Имя<input name="displayName" autocomplete="nickname" maxlength="80" required></label>
+          <label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+          <label>Пароль<input type="password" name="password" autocomplete="new-password" minlength="10" maxlength="128" required><small>От 10 символов</small></label>
+          <label>Код приглашения <small>необязательно</small><input name="referralCode" pattern="[a-fA-F0-9]{32}" maxlength="32" autocomplete="off"></label>
+          <button>Зарегистрироваться</button>
+        </form>
+      </article>
+      <article class="card">
+        <h2>Уже есть аккаунт?</h2>
+        <form id="login">
+          <label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+          <label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
+          <button>Войти</button>
+        </form>
+      </article>
+    </section>
+    <section class="grid" id="dashboard" aria-label="Личный кабинет" hidden>
+      <article class="card">
+        <h2>Личная ссылка</h2>
+        <label for="ref-link">Отправь другу</label>
+        <div class="inline"><input id="ref-link" readonly><button id="copy-link" type="button" class="quiet">Копировать</button></div>
+        <p class="meta">Код: <code id="ref-code"></code></p>
+        <h3>Кто пришёл по ссылке</h3>
+        <ul id="invitees"></ul>
+      </article>
+      <article class="card">
+        <h2>Добавить в друзья</h2>
+        <form id="send">
+          <label>ID пользователя<input name="recipientId" placeholder="UUID друга" autocomplete="off" required></label>
+          <button>Отправить заявку</button>
+        </form>
+        <p class="meta">Твой ID: <code id="my-id"></code></p>
+        <button id="copy-id" class="quiet" type="button">Копировать ID</button>
+      </article>
+      <article class="card"><h2>Входящие заявки</h2><ul id="incoming"></ul></article>
+      <article class="card"><h2>Мои друзья</h2><ul id="friends"></ul></article>
+      <button id="refresh" class="quiet" type="button">Обновить списки</button>
+    </section>
+  </main>
+  <footer class="shell">Хакатон · Сервис друзей и реферальных приглашений</footer>
+</body>
+</html>

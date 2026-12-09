@@ -1,0 +1,24 @@
+:root{color-scheme:light;--text:#142f29;--muted:#4b655b;--green:#09664b;--line:#c9dbd1;--panel:#fff;--background:#eff6f1}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--background);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+.shell{width:min(980px,calc(100% - 2rem));margin-inline:auto}
+.mast{border-bottom:1px solid var(--line);background:#f8fcf9}
+.mast-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px}
+.brand{font-size:1.2rem}.brand span{color:var(--green);font-size:1.4em;vertical-align:-.08em}
+.intro{padding:42px 0 15px}.intro h1{font-size:clamp(2.7rem,8vw,5.4rem);line-height:1;letter-spacing:-.07em;margin:8px 0 14px}
+.intro p{color:var(--muted);max-width:48ch}.eyebrow{font-size:.77rem;font-weight:800;letter-spacing:.15em}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.card{padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+h2{font-size:1.25rem;margin:0 0 14px}h3{font-size:1rem;margin:16px 0 8px}
+form{display:grid;gap:12px}label{display:block;font-weight:650}input{display:block;width:100%;margin-top:4px;padding:.65rem .75rem;border:1px solid #9ab4a8;border-radius:8px;font:inherit;color:inherit;background:white}
+input[readonly]{background:#f4faf6}
+button{color:white;background:var(--green);border:1px solid transparent;border-radius:8px;padding:.55rem .85rem;font:inherit;font-weight:700;cursor:pointer;width:max-content;max-width:100%}
+button:disabled{opacity:.55;cursor:wait}.quiet{color:var(--green);background:#e8f4ec;border-color:var(--line)}
+:focus-visible{outline:3px solid #9a5700;outline-offset:3px}
+.inline,.actions{display:flex;align-items:end;gap:7px}.actions{flex-wrap:wrap}
+small,.meta,.empty,footer{color:var(--muted);font-size:.88rem}label small{display:inline-block;font-weight:400}
+ul{list-style:none;padding:0;margin:0}li{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}li:first-child{border-top:0}
+code{overflow-wrap:anywhere}#notice{min-height:1.5em;margin:0 0 12px;color:var(--green);font-weight:650}#notice.error{color:#982b29}
+footer{padding-block:26px}
+@media(max-width:670px){.grid{grid-template-columns:1fr}.intro{padding-top:30px}.card{padding:16px}}

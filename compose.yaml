@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: friends
+      POSTGRES_USER: friends
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-friends-local-only}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "friends", "-d", "friends"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  backend:
+    build: ./backend
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/friends
+      DB_USER: friends
+      DB_PASSWORD: ${DB_PASSWORD:-friends-local-only}
+    depends_on:
+      db:
+        condition: service_healthy
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8081}:80"
+    depends_on:
+      - backend
+volumes:
+  pgdata:
